@@ -1,0 +1,10 @@
+stubs:
+  - name: standard-quote
+    method: GET
+    path: /shipping/quote
+    respond:
+      kind: raw
+      body:
+        service: standard
+        amountCents: 500
+        currency: USD

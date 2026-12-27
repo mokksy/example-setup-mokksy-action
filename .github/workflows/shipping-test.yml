@@ -1,0 +1,22 @@
+name: Shipping integration
+on: [pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  shipping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: mokksy/setup-mokksy@v1
+        id: mokksy
+        with:
+          start-server: true
+          stubs: mocks/shipping.yaml
+      - name: Check the scripted quote
+        env:
+          CARRIER_BASE_URL: http://127.0.0.1:${{ steps.mokksy.outputs.port }}
+        run: |
+          curl --fail --silent --show-error --max-time 10 "$CARRIER_BASE_URL/shipping/quote" |
+            jq -e '. == {"service":"standard","amountCents":500,"currency":"USD"}'
