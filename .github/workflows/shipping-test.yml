@@ -1,5 +1,16 @@
 name: Shipping integration
-on: [pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [ "main" ]
+    paths-ignore:
+      - 'CHANGELOG.md'
+      - 'LICENSE'
+      - 'README.md'
+  pull_request:
+    branches: [ "main" ]
+    paths-ignore:
+      - 'LICENSE'
+      - 'README.md'
 
 permissions:
   contents: read
@@ -15,8 +26,27 @@ jobs:
           start-server: true
           stubs: mocks/shipping.yaml
       - name: Check the scripted quote
+        id: quote
         env:
           CARRIER_BASE_URL: http://127.0.0.1:${{ steps.mokksy.outputs.port }}
         run: |
           curl --fail --silent --show-error --max-time 10 "$CARRIER_BASE_URL/shipping/quote" |
             jq -e '. == {"service":"standard","amountCents":500,"currency":"USD"}'
+          version=$(mokksy --version)
+          printf 'version=%s\n' "${version#mokksy }" >> "$GITHUB_OUTPUT"
+      - name: Try to start Mokksy with a missing stub file
+        uses: mokksy/setup-mokksy@v1
+        id: missing-stubs
+        continue-on-error: true
+        with:
+          version: ${{ steps.quote.outputs.version }}
+          start-server: true
+          stubs: mocks/missing.yaml
+          publish-logs: never
+      - name: Check that startup failed without publishing a port
+        env:
+          OUTCOME: ${{ steps.missing-stubs.outcome }}
+          PORT: ${{ steps.missing-stubs.outputs.port }}
+        run: |
+          test "$OUTCOME" = failure
+          test -z "$PORT"
